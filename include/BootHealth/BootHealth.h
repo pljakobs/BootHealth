@@ -5,6 +5,11 @@
 
 namespace boothealth {
 
+enum class CrashReportDetailKind : uint8_t {
+    None,
+    Esp32Coredump,
+};
+
 struct CrashEvidence {
     static constexpr size_t MaxStackWords = 50;
 
@@ -13,6 +18,7 @@ struct CrashEvidence {
     bool coredump = false;
     uint32_t coredumpAddress = 0;
     uint32_t coredumpSize = 0;
+    uint32_t coredumpPartitionSize = 0;
     uint32_t reason = 0;
     uint32_t exccause = 0;
     uint32_t epc1 = 0;
@@ -23,6 +29,11 @@ struct CrashEvidence {
     uint32_t stackBase = 0;
     uint32_t stackCount = 0;
     uint32_t stackWords[MaxStackWords]{};
+
+    // Arch-owned report details. The core never interprets this pointer; the
+    // build-selected report formatter does. It remains valid for process lifetime.
+    CrashReportDetailKind reportDetailKind = CrashReportDetailKind::None;
+    const void* reportDetail = nullptr;
 };
 
 enum class Level : uint8_t {

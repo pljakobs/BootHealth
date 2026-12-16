@@ -1,9 +1,11 @@
 #include <BootHealth/BootHealth.h>
+#include "crash_report_internal.h"
 
 #include <cstdarg>
 #include <cstdio>
 
 namespace boothealth {
+namespace internal {
 namespace {
 
 void line(IReportSink& sink, Level level, const char* text)
@@ -28,8 +30,8 @@ bool isCrashResetReason(uint32_t reason)
 
 } // namespace
 
-void writeCrashReport(const CrashEvidence& evidence, const CrashReportContext& context,
-                      IReportSink& messageSink, IReportSink& dumpSink)
+void writeCommonCrashReport(const CrashEvidence& evidence, const CrashReportContext& context,
+                            IReportSink& messageSink, IReportSink& dumpSink)
 {
     char buf[192];
     line(messageSink, Level::Info, "Application::reportCrashDump: Application::reportCrashDump");
@@ -96,6 +98,14 @@ void writeCrashReport(const CrashEvidence& evidence, const CrashReportContext& c
                "Application::reportCrashDump: epc2=0x%08x epc3=0x%08x",
                static_cast<unsigned>(context.epc2), static_cast<unsigned>(context.epc3));
     }
+}
+
+} // namespace internal
+
+void writeCrashReport(const CrashEvidence& evidence, const CrashReportContext& context,
+                      IReportSink& messageSink, IReportSink& dumpSink)
+{
+    internal::platformCrashReportFormatter().write(evidence, context, messageSink, dumpSink);
 }
 
 } // namespace boothealth

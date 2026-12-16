@@ -133,6 +133,7 @@ int main()
         ev.stackWords[0] = 0x11111111;
         ev.stackWords[1] = 0x22222222;
         boothealth::CrashReportContext ctx{};
+        // No arch detail: the build-selected formatter uses the common layout.
         boothealth::writeCrashReport(ev, ctx, msg, dump);
         require(contains(msg.lines, "Application::reportCrashDump"), "message sink got start line");
         require(contains(dump.lines, "pc=0x40201010"), "dump sink got pc line");
