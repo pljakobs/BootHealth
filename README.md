@@ -1,6 +1,47 @@
 # BootHealth
 
-Standalone boot-health module for ESP8266/ESP32 firmware.
+Standalone Boot Health library for ESP8266/ESP32 firmware.
 
-Provides crash-evidence capture/read/clear, crash-loop guard decisions, and
-crash-report emission through application-owned sinks.
+The platform-neutral core owns **Crash Evidence**, the **Boot State Store**,
+**Crash Loop Guard** decisions, **Healthy Boot** reset, and crash-report
+formatting. Architecture-specific source directories implement the two platform
+factories; `component.mk` selects `src/Arch/$(SMING_ARCH)` so shared code has no
+`ARCH_*` branches.
+
+## API
+
+Include `<BootHealth/BootHealth.h>` and use the `boothealth` namespace:
+
+- `ICrashEvidenceStore` / `NullCrashEvidenceStore` — read and clear crash evidence.
+- `IBootStateStore` / `NullBootStateStore` — load and save persisted boot state.
+- `BootLoopGuard` — evaluates unexpected/deliberate reboots and marks Healthy Boot.
+- `BootHealth` — captures and clears evidence through a store.
+- `IReportSink::write(Level, const char*)` — line-oriented output contract.
+- `writeCrashReport(evidence, context, messageSink, dumpSink)` — formats report lines.
+  `messageSink` receives status lines; `dumpSink` receives register/stack lines.
+  The one-sink overload sends both streams to the same sink.
+- `platformCrashEvidenceStore()` / `platformBootStateStore()` — architecture factories.
+
+The library does not depend on Sming `Print`/`Stream`, `cdebug_*`, UDP syslog, or
+process-global stdout. Consumers adapt the sinks to their own transports. Report
+lines intentionally keep the `Application::reportCrashDump:` prefix so existing
+log-service decoders keep working.
+
+## Architecture adapters
+
+- `Esp8266`: RTC-backed crash evidence at slot 68, including the pre-reset
+  `custom_crash_callback`, and RTC-backed boot state at slot 128.
+- `Esp32`: flash coredump presence/metadata and retained boot state. The coredump
+  API is declared locally to avoid depending on an exported `esp_core_dump.h`.
+- `Host`: no-op crash evidence and in-memory boot state.
+
+## Tests
+
+The core test suite uses fake stores and capture sinks through the public
+interfaces:
+
+```sh
+c++ -std=c++17 -Wall -Wextra -Werror -Iinclude \
+  src/crash_report.cpp tests/boot_health_test.cpp -o /tmp/boothealth-test
+/tmp/boothealth-test
+```
