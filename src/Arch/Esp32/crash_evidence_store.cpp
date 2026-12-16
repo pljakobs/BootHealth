@@ -1,7 +1,17 @@
 #include <BootHealth/BootHealth.h>
 
-#include <esp_core_dump.h>
-#include <esp_err.h>
+#include <cstddef>
+#include <cstdint>
+
+extern "C" {
+typedef int esp_err_t;
+esp_err_t esp_core_dump_image_get(size_t* out_addr, size_t* out_size);
+esp_err_t esp_core_dump_image_erase(void);
+}
+
+#ifndef ESP_OK
+#define ESP_OK 0
+#endif
 
 namespace boothealth {
 namespace {
