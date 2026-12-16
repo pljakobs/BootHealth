@@ -134,7 +134,7 @@ int main()
         ev.stackWords[1] = 0x22222222;
         boothealth::CrashReportContext ctx{};
         boothealth::writeCrashReport(ev, ctx, msg, dump);
-        require(contains(msg.lines, "Application::reportCrashDump"), "message sink got start line");
+        require(contains(msg.lines, "Crash dump report"), "message sink got start line");
         require(contains(dump.lines, "pc=0x40201010"), "dump sink got pc line");
         require(contains(dump.lines, "11111111"), "dump sink got stack words");
         require(!contains(dump.lines, "*** CRASH REBOOT DETECTED ***"), "no fallback when evidence present");
