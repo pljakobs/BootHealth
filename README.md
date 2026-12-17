@@ -19,20 +19,24 @@ Include `<BootHealth/BootHealth.h>` and use the `boothealth` namespace:
 - `CrashEvidence::reportDetail` — opaque, architecture-owned detail consumed by
   the build-selected report formatter.
 - `IReportSink::write(Level, const char*)` — line-oriented output contract.
-- `writeCrashReport(evidence, context, messageSink, dumpSink)` — formats report lines.
-  `messageSink` receives status lines; `dumpSink` receives register/stack lines.
-  The one-sink overload sends both streams to the same sink.
-- `platformCrashEvidenceStore()` / `platformBootStateStore()` — architecture factories.
+- `writeCrashReport(evidence, context, messageSink, dumpSink)` — formats unprefixed
+  report lines. `messageSink` receives status lines; `dumpSink` receives
+  register/stack lines. The one-sink overload sends both streams to the same sink.
+  The application adds its own log prefix.
+- `platformCrashEvidenceStore(config)` / `platformBootStateStore(config)` —
+  architecture factories. On ESP8266 the config selects RTC slot/size/magic so
+  firmware can place the crash dump and boot-status state without rebuilding the
+  library. Other architectures ignore it.
 
 The library does not depend on Sming `Print`/`Stream`, `cdebug_*`, UDP syslog, or
-process-global stdout. Consumers adapt the sinks to their own transports. Report
-lines intentionally keep the `Application::reportCrashDump:` prefix so existing
-log-service decoders keep working.
+process-global stdout. Consumers adapt the sinks to their own transports.
 
 ## Architecture adapters
 
-- `Esp8266`: RTC-backed crash evidence at slot 68, including the pre-reset
-  `custom_crash_callback`, and RTC-backed boot state at slot 128.
+- `Esp8266`: RTC-backed crash evidence and boot state. Defaults preserve the
+  firmware layout (crash slot 68 / 240 bytes, boot-state slot 128 / 8 bytes,
+  magics configurable). The pre-reset `custom_crash_callback` is owned by the
+  adapter and writes to the configured crash slot.
 - `Esp32`: flash coredump summary, exception frame, backtrace and raw stack,
   plus retained boot state. The adapter reads the ESP-IDF coredump headers via
   build-selected include paths and emits the ESP-IDF panic layout so decoders

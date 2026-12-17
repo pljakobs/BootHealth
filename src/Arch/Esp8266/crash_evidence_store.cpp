@@ -1,5 +1,7 @@
 #include <BootHealth/BootHealth.h>
 
+#include <algorithm>
+
 extern "C" {
 #include <user_interface.h>
 }
@@ -7,9 +9,8 @@ extern "C" {
 namespace boothealth {
 namespace {
 
-constexpr uint8_t kCrashRtcSlot = 68;
-constexpr uint32_t kMagic = 0xDEADC0DEu;
-constexpr uint32_t kMagicOverflow = 0xBAD57AC0u;
+constexpr uint32_t MetadataWords = 10;
+constexpr uint32_t MetadataBytes = MetadataWords * sizeof(uint32_t);
 
 struct Esp8266CrashDump {
     uint32_t magic;
@@ -22,21 +23,44 @@ struct Esp8266CrashDump {
     uint32_t stackWords[CrashEvidence::MaxStackWords];
 };
 
-static_assert(sizeof(Esp8266CrashDump) == (CrashEvidence::MaxStackWords + 10) * sizeof(uint32_t),
-              "Esp8266CrashDump must fit RTC slot");
+static_assert(sizeof(Esp8266CrashDump) == (CrashEvidence::MaxStackWords + MetadataWords) * sizeof(uint32_t),
+              "Esp8266CrashDump layout must match the configured RTC block");
+
+CrashStoreConfig& crashStoreConfig()
+{
+    static CrashStoreConfig config{};
+    return config;
+}
+
+uint32_t usableSize()
+{
+    return std::min<uint32_t>(crashStoreConfig().sizeBytes, sizeof(Esp8266CrashDump));
+}
+
+uint32_t usableStackWords()
+{
+    const auto& config = crashStoreConfig();
+    if(config.sizeBytes <= MetadataBytes) {
+        return 0;
+    }
+    return std::min<uint32_t>((config.sizeBytes - MetadataBytes) / sizeof(uint32_t),
+                              CrashEvidence::MaxStackWords);
+}
 
 class Esp8266RtcCrashEvidenceStore final : public ICrashEvidenceStore {
 public:
+    explicit Esp8266RtcCrashEvidenceStore(const CrashStoreConfig& config) : config_(config) {}
+
     CrashEvidence read() override
     {
         CrashEvidence evidence{};
         Esp8266CrashDump dump{};
-        system_rtc_mem_read(kCrashRtcSlot, &dump, sizeof(dump));
-        if(dump.magic != kMagic && dump.magic != kMagicOverflow) {
+        system_rtc_mem_read(config_.slot, &dump, usableSize());
+        if(dump.magic != config_.magic && dump.magic != config_.overflowMagic) {
             return evidence;
         }
         evidence.present = true;
-        evidence.stackOverflow = (dump.magic == kMagicOverflow);
+        evidence.stackOverflow = (dump.magic == config_.overflowMagic);
         evidence.reason = dump.reason;
         evidence.exccause = dump.exccause;
         evidence.epc1 = dump.epc1;
@@ -45,7 +69,7 @@ public:
         evidence.excvaddr = dump.excvaddr;
         evidence.depc = dump.depc;
         evidence.stackBase = dump.stackBase;
-        evidence.stackCount = dump.stackCount > CrashEvidence::MaxStackWords ? CrashEvidence::MaxStackWords : dump.stackCount;
+        evidence.stackCount = std::min<uint32_t>(dump.stackCount, usableStackWords());
         for(uint32_t i = 0; i < evidence.stackCount; ++i) {
             evidence.stackWords[i] = dump.stackWords[i];
         }
@@ -55,20 +79,25 @@ public:
     void clear() override
     {
         uint32_t magic = 0;
-        system_rtc_mem_write(kCrashRtcSlot, &magic, sizeof(magic));
+        system_rtc_mem_write(config_.slot, &magic, sizeof(magic));
     }
+
+private:
+    const CrashStoreConfig& config_;
 };
 
 } // namespace
 
-ICrashEvidenceStore& platformCrashEvidenceStore()
+ICrashEvidenceStore& platformCrashEvidenceStore(const CrashStoreConfig& config)
 {
-    static Esp8266RtcCrashEvidenceStore store;
+    crashStoreConfig() = config;
+    static Esp8266RtcCrashEvidenceStore store(crashStoreConfig());
     return store;
 }
 
 extern "C" void custom_crash_callback(struct rst_info* rst_info, uint32_t stack, uint32_t stack_end)
 {
+    const auto& config = crashStoreConfig();
     Esp8266CrashDump dump{};
     dump.reason = rst_info->reason;
     dump.exccause = rst_info->exccause;
@@ -80,18 +109,19 @@ extern "C" void custom_crash_callback(struct rst_info* rst_info, uint32_t stack,
     dump.stackBase = stack;
 
     if(stack >= 0x3FFE8000u && stack < 0x40000000u) {
-        dump.magic = kMagic;
+        dump.magic = config.magic;
         uint32_t count = 0;
-        for(uint32_t addr = stack; addr < stack_end && count < CrashEvidence::MaxStackWords; addr += 4) {
+        const uint32_t maxWords = usableStackWords();
+        for(uint32_t addr = stack; addr < stack_end && count < maxWords; addr += 4) {
             dump.stackWords[count++] = *reinterpret_cast<const uint32_t*>(addr);
         }
         dump.stackCount = count;
     } else {
-        dump.magic = kMagicOverflow;
+        dump.magic = config.overflowMagic;
         dump.stackCount = 0;
     }
 
-    system_rtc_mem_write(kCrashRtcSlot, &dump, sizeof(dump));
+    system_rtc_mem_write(config.slot, &dump, usableSize());
 }
 
 } // namespace boothealth

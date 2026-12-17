@@ -254,7 +254,7 @@ public:
 
 } // namespace esp32
 
-ICrashEvidenceStore& platformCrashEvidenceStore()
+ICrashEvidenceStore& platformCrashEvidenceStore(const CrashStoreConfig&)
 {
     static esp32::Esp32CoredumpCrashEvidenceStore store;
     return store;

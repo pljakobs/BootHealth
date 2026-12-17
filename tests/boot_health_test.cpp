@@ -123,6 +123,28 @@ int main()
     }
 
     {
+        FakeBootStateStore store;
+        constexpr uint32_t customMagic = 0x12345678u;
+        boothealth::BootLoopGuard guard(store, 3, 2, customMagic);
+        const auto decision = guard.evaluate(false);
+        require(decision.state.magic == customMagic, "configurable boot status magic");
+        require(store.state.magic == customMagic, "configurable magic persisted");
+    }
+
+    {
+        boothealth::CrashStoreConfig crashConfig{};
+        require(crashConfig.slot == 68, "default crash RTC slot");
+        require(crashConfig.sizeBytes == (boothealth::CrashEvidence::MaxStackWords + 10) * sizeof(uint32_t),
+                "default crash RTC size");
+        boothealth::BootStateStoreConfig bootConfig{};
+        require(bootConfig.slot == 128, "default boot-state RTC slot");
+        require(bootConfig.sizeBytes == sizeof(boothealth::BootLoopState), "default boot-state RTC size");
+        require(bootConfig.magic == boothealth::BootLoopGuard::Magic, "default boot status magic");
+        (void)boothealth::platformCrashEvidenceStore(crashConfig);
+        (void)boothealth::platformBootStateStore(bootConfig);
+    }
+
+    {
         CaptureSink msg;
         CaptureSink dump;
         boothealth::CrashEvidence ev{};
@@ -135,7 +157,8 @@ int main()
         boothealth::CrashReportContext ctx{};
         // No arch detail: the build-selected formatter uses the common layout.
         boothealth::writeCrashReport(ev, ctx, msg, dump);
-        require(contains(msg.lines, "Application::reportCrashDump"), "message sink got start line");
+        require(contains(msg.lines, "crash report"), "message sink got start line");
+        require(!contains(msg.lines, "Application::reportCrashDump"), "library leaves prefix to consumer");
         require(contains(dump.lines, "pc=0x40201010"), "dump sink got pc line");
         require(contains(dump.lines, "11111111"), "dump sink got stack words");
         require(!contains(dump.lines, "*** CRASH REBOOT DETECTED ***"), "no fallback when evidence present");

@@ -15,7 +15,7 @@ public:
 
 } // namespace
 
-IBootStateStore& platformBootStateStore()
+IBootStateStore& platformBootStateStore(const BootStateStoreConfig&)
 {
     static Esp32RtcBootStateStore store;
     return store;

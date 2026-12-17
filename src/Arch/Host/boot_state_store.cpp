@@ -14,7 +14,7 @@ private:
 
 } // namespace
 
-IBootStateStore& platformBootStateStore()
+IBootStateStore& platformBootStateStore(const BootStateStoreConfig&)
 {
     static HostBootStateStore store;
     return store;

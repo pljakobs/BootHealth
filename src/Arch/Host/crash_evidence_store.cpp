@@ -2,7 +2,7 @@
 
 namespace boothealth {
 
-ICrashEvidenceStore& platformCrashEvidenceStore()
+ICrashEvidenceStore& platformCrashEvidenceStore(const CrashStoreConfig&)
 {
     static NullCrashEvidenceStore store;
     return store;

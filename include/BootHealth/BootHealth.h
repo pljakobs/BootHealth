@@ -36,6 +36,15 @@ struct CrashEvidence {
     const void* reportDetail = nullptr;
 };
 
+// RTC layout used by the ESP8266 crash adapter. Defaults match the firmware's
+// existing layout; callers can relocate/resize the block without rebuilding.
+struct CrashStoreConfig {
+    uint32_t slot = 68;
+    uint32_t sizeBytes = (CrashEvidence::MaxStackWords + 10) * sizeof(uint32_t);
+    uint32_t magic = 0xDEADC0DEu;
+    uint32_t overflowMagic = 0xBAD57AC0u;
+};
+
 enum class Level : uint8_t {
     Info,
     Warning,
@@ -98,8 +107,9 @@ class BootLoopGuard {
 public:
     static constexpr uint32_t Magic = 0xC1A5107Du;
 
-    BootLoopGuard(IBootStateStore& store, uint16_t threshold, uint16_t maxSwitches)
-        : store_(store), threshold_(threshold), maxSwitches_(maxSwitches)
+    BootLoopGuard(IBootStateStore& store, uint16_t threshold, uint16_t maxSwitches,
+                  uint32_t magic = Magic)
+        : store_(store), threshold_(threshold), maxSwitches_(maxSwitches), magic_(magic)
     {
     }
 
@@ -107,8 +117,8 @@ public:
     {
         BootLoopDecision d{};
         d.state = store_.load();
-        if(d.state.magic != Magic) {
-            d.state.magic = Magic;
+        if(d.state.magic != magic_) {
+            d.state.magic = magic_;
             d.state.bootCount = 0;
             d.state.switchCount = 0;
             d.reseeded = true;
@@ -144,7 +154,7 @@ public:
     void markHealthy()
     {
         BootLoopState state = store_.load();
-        state.magic = Magic;
+        state.magic = magic_;
         state.bootCount = 0;
         state.switchCount = 0;
         store_.save(state);
@@ -154,6 +164,15 @@ private:
     IBootStateStore& store_;
     uint16_t threshold_;
     uint16_t maxSwitches_;
+    uint32_t magic_;
+};
+
+// RTC layout used by the ESP8266 boot-state adapter. Defaults match the
+// firmware's existing boot count/status block.
+struct BootStateStoreConfig {
+    uint32_t slot = 128;
+    uint32_t sizeBytes = sizeof(BootLoopState);
+    uint32_t magic = BootLoopGuard::Magic;
 };
 
 class BootHealth {
@@ -181,8 +200,9 @@ struct CrashReportContext {
     bool hasResetInfo = false;
 };
 
-// Emits crash report lines. messageSink receives lifecycle/status lines;
-// dumpSink receives the actual dump/register/stack lines. Pass the same sink for both.
+// Emits unprefixed crash report lines. The consumer owns the log prefix/transport.
+// messageSink receives lifecycle/status lines; dumpSink receives dump/register/stack
+// lines. Pass the same sink for both.
 void writeCrashReport(const CrashEvidence& evidence, const CrashReportContext& context,
                       IReportSink& messageSink, IReportSink& dumpSink);
 
@@ -191,7 +211,9 @@ inline void writeCrashReport(const CrashEvidence& evidence, const CrashReportCon
     writeCrashReport(evidence, context, sink, sink);
 }
 
-ICrashEvidenceStore& platformCrashEvidenceStore();
-IBootStateStore& platformBootStateStore();
+// Build-selected factories. Configuration is meaningful on ESP8266 and ignored
+// by Host/ESP32 adapters; defaults preserve the firmware's existing RTC layout.
+ICrashEvidenceStore& platformCrashEvidenceStore(const CrashStoreConfig& config = CrashStoreConfig{});
+IBootStateStore& platformBootStateStore(const BootStateStoreConfig& config = BootStateStoreConfig{});
 
 } // namespace boothealth
