@@ -79,7 +79,10 @@ int main()
 {
     {
         FakeCrashEvidenceStore store;
-        boothealth::BootHealth bootHealth(store);
+        FakeBootStateStore bootState;
+        boothealth::NullBootPartitionSelector partitions;
+        boothealth::NullRebooter rebooter;
+        boothealth::BootHealth bootHealth(store, bootState, partitions, rebooter);
         bootHealth.captureCrashEvidence();
         require(store.readCount == 1, "capture reads store once");
         require(!bootHealth.hasCrashEvidence(), "no evidence by default");
@@ -109,7 +112,7 @@ int main()
         store.state.switchCount = 0;
         store.state.magic = boothealth::BootLoopGuard::Magic;
         auto third = guard.evaluate(false);
-        require(third.action == boothealth::BootLoopAction::SwitchRom, "threshold switches ROM");
+        require(third.action == boothealth::BootLoopAction::SwitchPartition, "threshold switches partition");
         require(third.state.bootCount == 0, "switch resets count");
         require(third.state.switchCount == 1, "switch increments switchCount");
         store.state.bootCount = 2;
