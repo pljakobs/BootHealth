@@ -254,11 +254,12 @@ public:
 
 } // namespace esp32
 
+} // namespace
+
 ICrashEvidenceStore& platformCrashEvidenceStore(const CrashStoreConfig&)
 {
     static esp32::Esp32CoredumpCrashEvidenceStore store;
     return store;
 }
 
-} // namespace
 } // namespace boothealth
