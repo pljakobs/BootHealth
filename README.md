@@ -3,10 +3,15 @@
 Standalone Boot Health library for ESP8266/ESP32 firmware.
 
 The platform-neutral core owns **Crash Evidence**, the **Boot State Store**,
-**Crash Loop Guard** decisions, **Healthy Boot** reset, and crash-report
-formatting. Architecture-specific source directories implement the two platform
-factories; `component.mk` selects `src/Arch/$(SMING_ARCH)` so shared code has no
-`ARCH_*` branches.
+**Crash Loop Guard** decisions, **Healthy Boot** reset, **Boot Partition**
+semantics, deliberate-restart policy, and crash-report formatting.
+Architecture-specific source directories implement the two platform factories;
+`component.mk` selects `src/Arch/$(SMING_ARCH)` so shared code has no `ARCH_*`
+branches.
+
+OTA remains outside this module. The application adapts its OTA partition API
+to `IBootPartitionSelector` and `System.restart()` to `IRebooter`; BootHealth
+only requests a partition switch or a deliberate restart.
 
 ## API
 
@@ -14,8 +19,14 @@ Include `<BootHealth/BootHealth.h>` and use the `boothealth` namespace:
 
 - `ICrashEvidenceStore` / `NullCrashEvidenceStore` — read and clear crash evidence.
 - `IBootStateStore` / `NullBootStateStore` — load and save persisted boot state.
-- `BootLoopGuard` — evaluates unexpected/deliberate reboots and marks Healthy Boot.
-- `BootHealth` — captures and clears evidence through a store.
+- `BootLoopGuard` — evaluates unexpected/deliberate reboots and marks Healthy Boot;
+  its partition-switch action is `BootLoopAction::SwitchPartition`.
+- `BootPartition` / `IBootPartitionSelector` — platform-neutral current/next
+  boot-partition value and the firmware adapter seam over its OTA partition API.
+- `IRebooter` — firmware adapter seam over `System.restart()`.
+- `BootHealth` — captures/clears evidence, evaluates boot decisions, records
+  deliberate restarts, applies requested partition switches and calls the
+  injected rebooter via `requestRestart(RestartReason, delayMs)`.
 - `CrashEvidence::reportDetail` — opaque, architecture-owned detail consumed by
   the build-selected report formatter.
 - `IReportSink::write(Level, const char*)` — line-oriented output contract.
@@ -27,6 +38,13 @@ Include `<BootHealth/BootHealth.h>` and use the `boothealth` namespace:
   architecture factories. On ESP8266 the config selects RTC slot/size/magic so
   firmware can place the crash dump and boot-status state without rebuilding the
   library. Other architectures ignore it.
+
+`requestRestart()` first persists the restart as deliberate so it is not counted
+as another crash on the next boot. For `RestartReason::PartitionSwitch` it also
+selects the next boot partition through `IBootPartitionSelector`; if that fails,
+the crash-loop switch accounting is rolled back and no reboot occurs. OTA
+callers use `RestartReason::OtaComplete` or `OtaRecovery` because their workflow
+already selected its target partition.
 
 The library does not depend on Sming `Print`/`Stream`, `cdebug_*`, UDP syslog, or
 process-global stdout. Consumers adapt the sinks to their own transports.
@@ -50,7 +68,19 @@ interfaces:
 
 ```sh
 c++ -std=c++17 -Wall -Wextra -Werror -Iinclude \
-  src/crash_report.cpp src/Arch/Host/crash_report_format.cpp \
+  src/boot_health.cpp src/crash_report.cpp \
+  src/Arch/Host/crash_report_format.cpp \
   tests/boot_health_test.cpp -o /tmp/boothealth-test
 /tmp/boothealth-test
 ```
+
+## Samples
+
+`samples/` contains compileable Host examples for crash reports, boot-partition
+management, OTA interaction and `BootLoopGuard`. Run all of them with:
+
+```sh
+sh samples/run.sh
+```
+
+See `samples/README.md` for the sample index.
