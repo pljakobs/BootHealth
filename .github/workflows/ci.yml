@@ -17,20 +17,16 @@ jobs:
           submodules: recursive
 
       - name: Run core test suite (Sming Host app)
-        working-directory: /github/workspace
         env:
           SMING_HOME: /opt/Sming/Sming
         run: |
-          git config --global --add safe.directory /github/workspace
           source /opt/Sming/Tools/export.sh
           sh tests/run.sh
 
       - name: Run samples as host tests
-        working-directory: /github/workspace
         env:
           SMING_HOME: /opt/Sming/Sming
         run: |
-          git config --global --add safe.directory /github/workspace
           source /opt/Sming/Tools/export.sh
           sh samples/run.sh
 
@@ -56,12 +52,10 @@ jobs:
           submodules: recursive
 
       - name: Compile all samples
-        working-directory: /github/workspace
         env:
           SMING_HOME: /opt/Sming/Sming
           SMING_SOC: ${{ matrix.soc }}
         run: |
-          git config --global --add safe.directory /github/workspace
           source /opt/Sming/Tools/export.sh
           for sample in crash-report boot-partition-management ota-integration boot-loop-guard; do
             echo "== $sample (${{ matrix.arch }}${{ matrix.suffix }})"
