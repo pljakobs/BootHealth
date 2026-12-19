@@ -88,7 +88,7 @@ struct CoredumpReportDetail {
     uint32_t stackCount = 0;
     uint32_t stack[StackWords]{};
 
-#if BOOTHEALTH_ESP32_RISCV
+#if !BOOTHEALTH_ESP32_RISCV
     XtExcFrameHead frame{};
     bool frameValid = false;
     uint32_t backtrace[CoreDumpBacktraceLength]{};
