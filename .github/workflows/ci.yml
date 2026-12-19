@@ -24,6 +24,8 @@ jobs:
           # The samples reference this repo via samples/*/libs/BootHealth gitlinks,
           # which are self-referential; recursive checkout would clone the repo
           # into itself exponentially. Init only the top-level paths.
+          # safe.directory: the container user differs from the checkout owner.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git submodule update --init \
             samples/crash-report/libs/BootHealth \
             samples/boot-partition-management/libs/BootHealth \
@@ -73,6 +75,7 @@ jobs:
         run: |
           # See host-tests job: recursive checkout would recurse through the
           # self-referential samples/*/libs/BootHealth gitlinks.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git submodule update --init \
             samples/crash-report/libs/BootHealth \
             samples/boot-partition-management/libs/BootHealth \
