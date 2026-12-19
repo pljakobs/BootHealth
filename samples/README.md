@@ -1,16 +1,45 @@
 # BootHealth samples
 
-These samples are plain C++17 programs. They use the Host build-selected report
-formatter and fake adapters, so they need neither Sming nor target hardware.
+Each sample is a Sming application based on the
+[SmingSkeletonApp](https://github.com/SmingHub/SmingSkeletonApp) layout:
+`Makefile` (includes `project.mk`), `component.mk` (pulls BootHealth in via
+`COMPONENT_DEPENDS` from the `libs/BootHealth` submodule), `Kconfig`,
+`app/application.cpp` with `void init()`, and the skeleton's `src/Arch/`,
+`libs/.patches/` and `tests/` directories.
 
-Run all of them from the library root:
+## Targets
+
+All samples build for:
+
+| Target | Command (inside the sample directory) |
+|---|---|
+| Host | `make SMING_ARCH=Host` |
+| Esp8266 | `make SMING_ARCH=Esp8266` |
+| Esp32 | `make SMING_ARCH=Esp32` |
+| esp32c3 | `make SMING_ARCH=Esp32 SMING_SOC=esp32c3` |
+
+`SMING_HOME` must point at the Sming framework root.
+
+Run all of them as host tests from the library root:
 
 ```sh
 sh samples/run.sh
 ```
 
-Set `CXX` to select a compiler and `BOOTHEALTH_SAMPLE_OUT` to change the output
-directory.
+The script builds each sample for Host and runs it headless
+(`--nonet --pause=0 --exitpause=0 --loopcount=1`), so it doubles as the host
+test entry point.
+
+## Logging
+
+Sample output goes through the `SAMPLE_LOG` macro defined in each sample's
+`src/fakes.h`: `m_printf` on ESP8266/ESP32, `std::printf` elsewhere. This
+keeps bare `puts`/`printf` references out of the ESP link — a direct
+`std::printf` call would pull newlib's `puts.o` into the Esp8266 link and
+collide with Sming's `libc_replacements.o` (the firmware itself never
+references bare `puts`, which is why it never hits this).
+
+## Samples
 
 | Sample | What it demonstrates |
 |---|---|
@@ -19,5 +48,5 @@ directory.
 | `ota-integration` | An OTA workflow calling `requestRestart(OtaComplete)` and `requestRestart(OtaRecovery)` without owning partition selection. |
 | `boot-loop-guard` | Unexpected-boot counting, the `SwitchPartition` decision and `markHealthy()` with an in-memory state store. |
 
-Shared fake adapters live in `samples/common/fakes.h`. They are sample helpers,
+Fake adapters live in each sample's `src/fakes.h`. They are sample helpers,
 not part of the public library interface.
