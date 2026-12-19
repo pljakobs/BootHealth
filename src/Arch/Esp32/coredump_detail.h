@@ -16,7 +16,7 @@ namespace boothealth {
 namespace arch {
 namespace esp32 {
 
-#if BOOTHEALTH_ESP32_RISCV
+#if !BOOTHEALTH_ESP32_RISCV
 // Leading part of XtExcFrame (xtensa_context.h): the crashed task's stack
 // segment in the core dump starts with the exception frame saved by the panic
 // handler.
