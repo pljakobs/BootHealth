@@ -79,7 +79,7 @@ struct BootLoopState {
 
 enum class BootLoopAction : uint8_t {
     Normal,
-    SwitchRom,
+    SwitchPartition,
     GiveUp,
 };
 
@@ -144,7 +144,7 @@ public:
         } else {
             d.state.switchCount++;
             d.state.bootCount = 0;
-            d.action = BootLoopAction::SwitchRom;
+            d.action = BootLoopAction::SwitchPartition;
         }
 
         store_.save(d.state);
@@ -175,18 +175,124 @@ struct BootStateStoreConfig {
     uint32_t magic = BootLoopGuard::Magic;
 };
 
+// Boot-partition value passed across the firmware adapter seam. It deliberately
+// avoids Sming String so the library core stays platform-neutral.
+struct BootPartition {
+    static constexpr size_t MaxNameLength = 32;
+
+    char name[MaxNameLength + 1]{};
+    uint32_t address = 0;
+    bool valid = false;
+
+    void setName(const char* value)
+    {
+        size_t i = 0;
+        if(value != nullptr) {
+            for(; i < MaxNameLength && value[i] != '\0'; ++i) {
+                name[i] = value[i];
+            }
+        }
+        name[i] = '\0';
+    }
+};
+
+BootPartition makeBootPartition(const char* name, uint32_t address);
+bool operator==(const BootPartition& lhs, const BootPartition& rhs);
+inline bool operator!=(const BootPartition& lhs, const BootPartition& rhs) { return !(lhs == rhs); }
+
+// Firmware adapter over its OTA partition API. BootHealth only asks for the
+// current/next partition and requests a switch; it does not perform an upgrade.
+class IBootPartitionSelector {
+public:
+    virtual ~IBootPartitionSelector() = default;
+    virtual BootPartition current() const = 0;
+    virtual BootPartition next() const = 0;
+    virtual bool selectNext(const BootPartition& partition) = 0;
+};
+
+class NullBootPartitionSelector final : public IBootPartitionSelector {
+public:
+    BootPartition current() const override { return {}; }
+    BootPartition next() const override { return {}; }
+    bool selectNext(const BootPartition&) override { return false; }
+};
+
+// Firmware adapter over System.restart(). The core records intent and calls
+// this seam; it never calls a platform restart function directly.
+class IRebooter {
+public:
+    virtual ~IRebooter() = default;
+    virtual void restart(uint32_t delayMs) = 0;
+};
+
+class NullRebooter final : public IRebooter {
+public:
+    void restart(uint32_t) override {}
+};
+
+enum class RestartReason : uint8_t {
+    UserRequest,
+    OtaComplete,
+    OtaRecovery,
+    PartitionSwitch,
+};
+
+enum class RestartResult : uint8_t {
+    Accepted,
+    PartitionSelectFailed,
+};
+
+struct BootHealthConfig {
+    uint16_t crashLoopThreshold = 5;
+    uint16_t maxPartitionSwitches = 2;
+    uint32_t bootStateMagic = BootLoopGuard::Magic;
+};
+
 class BootHealth {
 public:
-    explicit BootHealth(ICrashEvidenceStore& store) : store_(store) {}
+    BootHealth(ICrashEvidenceStore& crashStore, IBootStateStore& bootStateStore,
+               IBootPartitionSelector& partitionSelector, IRebooter& rebooter,
+               const BootHealthConfig& config = BootHealthConfig{})
+        : crashStore_(crashStore),
+          bootStateStore_(bootStateStore),
+          partitionSelector_(partitionSelector),
+          rebooter_(rebooter),
+          guard_(bootStateStore, config.crashLoopThreshold, config.maxPartitionSwitches,
+                 config.bootStateMagic)
+    {
+    }
 
-    void captureCrashEvidence() { evidence_ = store_.read(); }
+    void captureCrashEvidence() { evidence_ = crashStore_.read(); }
     const CrashEvidence& crashEvidence() const { return evidence_; }
     bool hasCrashEvidence() const { return evidence_.present; }
-    void clearCrashEvidence() { store_.clear(); }
+    void clearCrashEvidence() { crashStore_.clear(); }
+
+    BootLoopDecision evaluateBoot(bool deliberate)
+    {
+        decision_ = guard_.evaluate(deliberate);
+        return decision_;
+    }
+
+    BootPartition currentPartition() const { return partitionSelector_.current(); }
+    BootPartition nextPartition() const { return partitionSelector_.next(); }
+
+    // Records a deliberate restart, applies a pending partition switch when the
+    // reason is PartitionSwitch, then invokes the injected rebooter.
+    RestartResult requestRestart(RestartReason reason = RestartReason::UserRequest,
+                                 uint32_t delayMs = 0);
+
+    void markHealthy() { guard_.markHealthy(); }
 
 private:
-    ICrashEvidenceStore& store_;
+    void rollbackFailedPartitionSwitch();
+
+    ICrashEvidenceStore& crashStore_;
+    IBootStateStore& bootStateStore_;
+    IBootPartitionSelector& partitionSelector_;
+    IRebooter& rebooter_;
+    BootLoopGuard guard_;
     CrashEvidence evidence_{};
+    BootLoopDecision decision_{};
 };
 
 struct CrashReportContext {

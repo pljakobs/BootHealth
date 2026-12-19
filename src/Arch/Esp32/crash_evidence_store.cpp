@@ -52,7 +52,7 @@ constexpr uint32_t COREDUMP_HEADER_SIZE = 6 * sizeof(uint32_t);
 // The summary carries backtrace PCs, not raw stack, on Xtensa. Pull the exception
 // frame and stack of the crashed task straight out of the ELF image. Like IDF's
 // own summary parser, this assumes the task's stack segment follows its TCB.
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
+#if !BOOTHEALTH_ESP32_RISCV
 void readCoreDumpTaskStack(const esp_partition_t* part, uint32_t imageSize, uint32_t tcb)
 {
     const void* map = nullptr;
@@ -111,13 +111,14 @@ void readCoreDumpTaskStack(const esp_partition_t* part, uint32_t imageSize, uint
 void readSummary(const esp_partition_t* part, uint32_t imageSize, CrashEvidence& evidence)
 {
     // Large on RISC-V (embedded stack dump), so keep it off the stack.
-    auto summary = static_cast<esp_core_dump_summary_t*>(malloc(sizeof(esp_core_dump_summary_t)));
+    auto summary = static_cast<arch::esp32::CoreDumpSummary*>(
+        malloc(sizeof(arch::esp32::CoreDumpSummary)));
     if(summary == nullptr) {
         setDiagnostic("no memory for core dump summary, keeping image for next boot");
         return;
     }
 
-    const esp_err_t err = esp_core_dump_get_summary(summary);
+    const esp_err_t err = esp_core_dump_get_summary(reinterpret_cast<esp_core_dump_summary_t*>(summary));
     if(err != ESP_OK) {
         setDiagnostic("failed to read core dump summary (%s)", esp_err_to_name(err));
         free(summary);
@@ -132,7 +133,7 @@ void readSummary(const esp_partition_t* part, uint32_t imageSize, CrashEvidence&
     evidence.epc1 = summary->exc_pc;
 
     const auto& ex = summary->ex_info;
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
+#if !BOOTHEALTH_ESP32_RISCV
     evidence.exccause = ex.exc_cause;
     evidence.excvaddr = ex.exc_vaddr;
     evidence.epc2 = (ex.epcx_reg_bits & (1 << 1)) ? ex.epcx[1] : 0;

@@ -1,0 +1,95 @@
+name: BootHealth CI
+
+on:
+  push:
+    branches: [ devel, develop ]
+  pull_request:
+
+jobs:
+  host-tests:
+    name: Host tests (samples + core suite)
+    runs-on: ubuntu-latest
+    container: docker.io/pjakobs/sming:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Init library submodule (non-recursive)
+        run: |
+          # The samples reference this repo via samples/*/libs/BootHealth gitlinks,
+          # which are self-referential; recursive checkout would clone the repo
+          # into itself exponentially. Init only the top-level paths.
+          # safe.directory: the container user differs from the checkout owner.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init \
+            samples/crash-report/libs/BootHealth \
+            samples/boot-partition-management/libs/BootHealth \
+            samples/ota-integration/libs/BootHealth \
+            samples/boot-loop-guard/libs/BootHealth \
+            tests/libs/BootHealth
+
+      - name: Run core test suite (Sming Host app)
+        env:
+          SMING_HOME: /opt/Sming/Sming
+        run: |
+          source /opt/Sming/Tools/export.sh
+          sh tests/run.sh
+
+      - name: Run samples as host tests
+        env:
+          SMING_HOME: /opt/Sming/Sming
+        run: |
+          source /opt/Sming/Tools/export.sh
+          sh samples/run.sh
+
+  target-builds:
+    name: Compile samples (${{ matrix.arch }}${{ matrix.suffix }})
+    runs-on: ubuntu-latest
+    container: docker.io/pjakobs/sming:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: Esp8266
+            suffix: ""
+          - arch: Esp32
+            suffix: ""
+          - arch: Esp32
+            suffix: " (esp32c3)"
+            soc: esp32c3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Init library submodule (non-recursive)
+        run: |
+          # See host-tests job: recursive checkout would recurse through the
+          # self-referential samples/*/libs/BootHealth gitlinks.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init \
+            samples/crash-report/libs/BootHealth \
+            samples/boot-partition-management/libs/BootHealth \
+            samples/ota-integration/libs/BootHealth \
+            samples/boot-loop-guard/libs/BootHealth \
+            tests/libs/BootHealth
+
+      - name: Compile all samples
+        env:
+          SMING_HOME: /opt/Sming/Sming
+          SMING_SOC: ${{ matrix.soc }}
+        run: |
+          source /opt/Sming/Tools/export.sh
+          for sample in crash-report boot-partition-management ota-integration boot-loop-guard; do
+            echo "== $sample (${{ matrix.arch }}${{ matrix.suffix }})"
+            make -C "samples/$sample" SMING_ARCH=${{ matrix.arch }}
+          done

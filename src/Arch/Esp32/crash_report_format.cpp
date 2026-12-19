@@ -72,7 +72,7 @@ void writeCoredumpReport(const Detail& detail, const CrashEvidence& evidence,
            static_cast<unsigned>(evidence.excvaddr), static_cast<unsigned>(evidence.exccause),
            static_cast<unsigned>(reason));
 
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
+#if !BOOTHEALTH_ESP32_RISCV
     if(detail.frameValid) {
         const auto& f = detail.frame;
         line(dumpSink, Level::Warning, "Core  0 register dump:");
