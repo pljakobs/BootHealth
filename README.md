@@ -76,6 +76,40 @@ formatter change with `SMING_ARCH`:
 - No-op crash evidence and an in-memory boot state store. Useful for unit
   tests, the sample applications and CI; nothing persists across runs.
 
+### Required flash layout (ESP32)
+
+For crash capture to work on ESP32, the firmware's partition table must
+contain a data partition with subtype `coredump`, and the sdkconfig must
+enable flash ELF coredumps:
+
+```json
+"coredump": {
+    "device": "spiFlash",
+    "address": "0x003f6000",
+    "size": "32K",
+    "type": "data",
+    "subtype": "coredump"
+}
+```
+
+```
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+```
+
+The adapter locates the partition by type/subtype (label is irrelevant), so
+the address and size are free to choose; 32K is the size used by the
+Lightinator firmware layouts. If the partition is missing, the adapter does
+not fail the boot: `readEvidence()` reports the diagnostic
+`"no coredump partition, crashes cannot be captured"` and the report
+formatter emits it as an `Level::Error` line (plus
+`"*** CRASH REBOOT DETECTED *** ... no core dump found"` when a crash reset
+was detected). If flash coredumps are disabled in sdkconfig, the diagnostic
+is `"flash ELF core dumps are disabled in sdkconfig"`.
+
+ESP8266 needs no partition for this: crash evidence and boot state live in
+configurable RTC memory slots (see above).
+
 ## Usage in an application
 
 ### 1. Compose the object
