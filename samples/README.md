@@ -7,6 +7,19 @@ Each sample is a Sming application based on the
 `app/application.cpp` with `void init()`, and the skeleton's `src/Arch/`,
 `libs/.patches/` and `tests/` directories.
 
+After cloning, initialize the library submodule (non-recursively — the
+`libs/BootHealth` gitlinks are self-referential, so `--recursive` would clone
+the repo into itself):
+
+```sh
+git submodule update --init \
+  samples/crash-report/libs/BootHealth \
+  samples/boot-partition-management/libs/BootHealth \
+  samples/ota-integration/libs/BootHealth \
+  samples/boot-loop-guard/libs/BootHealth \
+  tests/libs/BootHealth
+```
+
 ## Targets
 
 All samples build for:
