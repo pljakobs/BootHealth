@@ -75,7 +75,7 @@ bool contains(const std::vector<SinkLine>& lines, const std::string& needle)
 
 } // namespace
 
-int main()
+void init()
 {
     {
         FakeCrashEvidenceStore store;
@@ -181,5 +181,4 @@ int main()
     }
 
     std::printf("PASS: BootHealth library core\n");
-    return 0;
 }

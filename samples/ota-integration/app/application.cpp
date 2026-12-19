@@ -1,8 +1,11 @@
-#include "common/fakes.h"
+#include <BootHealth/BootHealth.h>
+
+#include "fakes.h"
 
 #include <cstdio>
 
-namespace {
+namespace
+{
 
 class FakeFirmwareOta {
 public:
@@ -14,7 +17,7 @@ public:
         // made its target bootable; BootHealth only records a deliberate restart.
         if(health_.requestRestart(boothealth::RestartReason::OtaComplete) !=
            boothealth::RestartResult::Accepted) {
-            std::printf("OTA restart was rejected\n");
+            SAMPLE_LOG("OTA restart was rejected\n");
         }
     }
 
@@ -27,9 +30,7 @@ private:
     boothealth::BootHealth& health_;
 };
 
-} // namespace
-
-int main()
+void runSample()
 {
     sample::InMemoryCrashStore crashes;
     sample::InMemoryBootStateStore bootState;
@@ -40,11 +41,17 @@ int main()
     FakeFirmwareOta ota(health);
 
     ota.completeUpgrade();
-    std::printf("OTA completion: reboot calls=%u, partition selections=%u\n", rebooter.callCount,
+    SAMPLE_LOG("OTA completion: reboot calls=%u, partition selections=%u\n", rebooter.callCount,
                 partitions.selectCount);
 
     ota.recoverFromFailure();
-    std::printf("OTA recovery:   reboot calls=%u, last delay=%u ms\n", rebooter.callCount,
+    SAMPLE_LOG("OTA recovery:   reboot calls=%u, last delay=%u ms\n", rebooter.callCount,
                 rebooter.delayMs);
-    return 0;
+}
+
+} // namespace
+
+void init()
+{
+    runSample();
 }

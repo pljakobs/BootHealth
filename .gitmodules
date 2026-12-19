@@ -1,0 +1,21 @@
+[submodule "BootHealth-crash-report"]
+	path = samples/crash-report/libs/BootHealth
+	url = https://github.com/pljakobs/BootHealth.git
+	pushurl = git@github.com:pljakobs/BootHealth.git
+[submodule "BootHealth-boot-partition-management"]
+	path = samples/boot-partition-management/libs/BootHealth
+	url = https://github.com/pljakobs/BootHealth.git
+	pushurl = git@github.com:pljakobs/BootHealth.git
+[submodule "BootHealth-ota-integration"]
+	path = samples/ota-integration/libs/BootHealth
+	url = https://github.com/pljakobs/BootHealth.git
+	pushurl = git@github.com:pljakobs/BootHealth.git
+[submodule "BootHealth-boot-loop-guard"]
+	path = samples/boot-loop-guard/libs/BootHealth
+	url = https://github.com/pljakobs/BootHealth.git
+	pushurl = git@github.com:pljakobs/BootHealth.git
+[submodule "tests/libs/BootHealth"]
+	path = tests/libs/BootHealth
+	url = https://github.com/pljakobs/BootHealth.git
+[submodule "BootHealth-tests"]
+	pushurl = git@github.com:pljakobs/BootHealth.git

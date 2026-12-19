@@ -1,21 +1,32 @@
-#include "common/fakes.h"
+#include <BootHealth/BootHealth.h>
+
+#include "fakes.h"
 
 #include <cstdio>
 
-int main()
+namespace
+{
+
+void runSample()
 {
     sample::InMemoryBootStateStore bootState;
     boothealth::BootLoopGuard guard(bootState, 3, 2);
 
     for(unsigned boot = 1; boot <= 3; ++boot) {
         const auto decision = guard.evaluate(false);
-        std::printf("Unexpected boot %u: action=%u count=%u switches=%u\n", boot,
+        SAMPLE_LOG("Unexpected boot %u: action=%u count=%u switches=%u\n", boot,
                     static_cast<unsigned>(decision.action), decision.state.bootCount,
                     decision.state.switchCount);
     }
 
     guard.markHealthy();
-    std::printf("After healthy mark: count=%u switches=%u\n", bootState.state.bootCount,
+    SAMPLE_LOG("After healthy mark: count=%u switches=%u\n", bootState.state.bootCount,
                 bootState.state.switchCount);
-    return 0;
+}
+
+} // namespace
+
+void init()
+{
+    runSample();
 }

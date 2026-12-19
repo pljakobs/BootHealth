@@ -1,8 +1,13 @@
-#include "common/fakes.h"
+#include <BootHealth/BootHealth.h>
+
+#include "fakes.h"
 
 #include <cstdio>
 
-int main()
+namespace
+{
+
+void runSample()
 {
     // The application owns evidence capture and the log prefix. BootHealth only
     // formats unprefixed lines through the supplied sinks.
@@ -21,6 +26,12 @@ int main()
 
     sample::ConsoleSink sink;
     boothealth::writeCrashReport(crashStore.evidence, context, sink);
-    std::printf("Crash report sample complete\n");
-    return 0;
+    SAMPLE_LOG("Crash report sample complete\n");
+}
+
+} // namespace
+
+void init()
+{
+    runSample();
 }

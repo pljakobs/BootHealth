@@ -63,24 +63,28 @@ process-global stdout. Consumers adapt the sinks to their own transports.
 
 ## Tests
 
-The core test suite uses fake stores and capture sinks through the public
-interfaces:
+The core test suite is a Sming Host application (`tests/`) that uses fake
+stores and capture sinks through the public interfaces. It builds the library
+through `component.mk` (`COMPONENT_DEPENDS += BootHealth`), so CI exercises the
+same path selection real firmware uses. Run it with:
 
 ```sh
-c++ -std=c++17 -Wall -Wextra -Werror -Iinclude \
-  src/boot_health.cpp src/crash_report.cpp \
-  src/Arch/Host/crash_report_format.cpp \
-  tests/boot_health_test.cpp -o /tmp/boothealth-test
-/tmp/boothealth-test
+sh tests/run.sh
 ```
+
+`SMING_HOME` must point at the Sming framework root. The suite prints
+`PASS: BootHealth library core` and exits 0 on success.
 
 ## Samples
 
-`samples/` contains compileable Host examples for crash reports, boot-partition
-management, OTA interaction and `BootLoopGuard`. Run all of them with:
+`samples/` contains Sming applications (based on the Sming skeleton layout)
+for crash reports, boot-partition management, OTA interaction and
+`BootLoopGuard`. Each sample builds for `Host`, `Esp8266`, `Esp32` and
+`esp32c3` (`SMING_ARCH=Esp32 SMING_SOC=esp32c3`). Run all of them as host
+tests with:
 
 ```sh
 sh samples/run.sh
 ```
 
-See `samples/README.md` for the sample index.
+See `samples/README.md` for the sample index and per-target build commands.

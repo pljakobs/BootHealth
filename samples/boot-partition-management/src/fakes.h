@@ -4,6 +4,13 @@
 
 #include <cstdio>
 
+#if defined(ESP8266) || defined(ESP32)
+#include <wiring_private.h>
+#define SAMPLE_LOG(...) m_printf(__VA_ARGS__)
+#else
+#define SAMPLE_LOG(...) std::printf(__VA_ARGS__)
+#endif
+
 namespace sample {
 
 class ConsoleSink final : public boothealth::IReportSink {
@@ -16,7 +23,7 @@ public:
         } else if(level == boothealth::Level::Warning) {
             prefix = "WARN: ";
         }
-        std::printf("%s%s\n", prefix, line != nullptr ? line : "");
+        SAMPLE_LOG("%s%s\n", prefix, line != nullptr ? line : "");
     }
 };
 
