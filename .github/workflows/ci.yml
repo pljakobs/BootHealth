@@ -1,0 +1,69 @@
+name: BootHealth CI
+
+on:
+  push:
+    branches: [ devel, develop ]
+  pull_request:
+
+jobs:
+  host-tests:
+    name: Host tests (samples + core suite)
+    runs-on: ubuntu-latest
+    container: docker.io/pjakobs/sming:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Run core test suite (Sming Host app)
+        working-directory: /github/workspace
+        env:
+          SMING_HOME: /opt/Sming/Sming
+        run: |
+          git config --global --add safe.directory /github/workspace
+          source /opt/Sming/Tools/export.sh
+          sh tests/run.sh
+
+      - name: Run samples as host tests
+        working-directory: /github/workspace
+        env:
+          SMING_HOME: /opt/Sming/Sming
+        run: |
+          git config --global --add safe.directory /github/workspace
+          source /opt/Sming/Tools/export.sh
+          sh samples/run.sh
+
+  target-builds:
+    name: Compile samples (${{ matrix.arch }}${{ matrix.suffix }})
+    runs-on: ubuntu-latest
+    container: docker.io/pjakobs/sming:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: Esp8266
+            suffix: ""
+          - arch: Esp32
+            suffix: ""
+          - arch: Esp32
+            suffix: " (esp32c3)"
+            soc: esp32c3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compile all samples
+        working-directory: /github/workspace
+        env:
+          SMING_HOME: /opt/Sming/Sming
+          SMING_SOC: ${{ matrix.soc }}
+        run: |
+          git config --global --add safe.directory /github/workspace
+          source /opt/Sming/Tools/export.sh
+          for sample in crash-report boot-partition-management ota-integration boot-loop-guard; do
+            echo "== $sample (${{ matrix.arch }}${{ matrix.suffix }})"
+            make -C "samples/$sample" SMING_ARCH=${{ matrix.arch }}
+          done
