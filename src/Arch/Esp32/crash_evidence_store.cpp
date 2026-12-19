@@ -111,7 +111,8 @@ void readCoreDumpTaskStack(const esp_partition_t* part, uint32_t imageSize, uint
 void readSummary(const esp_partition_t* part, uint32_t imageSize, CrashEvidence& evidence)
 {
     // Large on RISC-V (embedded stack dump), so keep it off the stack.
-    auto summary = static_cast<esp_core_dump_summary_t*>(malloc(sizeof(esp_core_dump_summary_t)));
+    auto summary = static_cast<arch::esp32::CoreDumpSummary*>(
+        malloc(sizeof(arch::esp32::CoreDumpSummary)));
     if(summary == nullptr) {
         setDiagnostic("no memory for core dump summary, keeping image for next boot");
         return;
